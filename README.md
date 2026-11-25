@@ -43,7 +43,7 @@ goal_done { summary }                the model marks the current goal done
 ## Background tasks
 
 A backgrounded task gets a message into the conversation when it finishes, with
-the exit code and the last 30 lines. While it runs, pi gets a check-in every 10m
+the exit code and the last 30 lines. While it runs, pi gets a check-in every 5m
 with the last 15 lines and how long it has been quiet, so the model can look and
 decide if it's stuck. Check-ins skip while the model is busy.
 
@@ -68,7 +68,7 @@ Optional `~/.pi/agent/task-management.json`, read when pi starts:
 | key                     | default | purpose                                              |
 |-------------------------|---------|------------------------------------------------------|
 | `autoBackgroundSeconds` | `30`    | foreground time before a command backgrounds, `0` turns it off |
-| `checkInMinutes`        | `10`    | check-in interval for running tasks, `0` turns it off |
+| `checkInMinutes`        | `5`     | check-in interval for running tasks, `0` turns it off |
 | `goalIdleLimit`         | `3`     | nudges without a tool call before a goal waits       |
 
 ```json

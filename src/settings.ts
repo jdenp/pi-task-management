@@ -10,7 +10,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
 	autoBackgroundSeconds: 30,
-	checkInMinutes: 10,
+	checkInMinutes: 5,
 	goalIdleLimit: 3,
 };
 
