@@ -142,8 +142,16 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 		]
 			.filter(Boolean)
 			.join(" "),
+		promptSnippet:
+			settings.autoBackgroundSeconds > 0
+				? `Execute bash commands. Any command still running after ${settings.autoBackgroundSeconds}s moves to the background on its own`
+				: "Execute bash commands (ls, grep, find, etc.)",
 		promptGuidelines: [
-			"When bash moves a command to the background, do other work or end your turn. Never sleep or poll waiting for it: a message arrives when it finishes.",
+			...(settings.autoBackgroundSeconds > 0
+				? [
+						`bash returns after ${settings.autoBackgroundSeconds}s at most: a longer command keeps running as a background task and a message arrives when it finishes. Never sleep or poll waiting for it; do other work or end your turn.`,
+					]
+				: []),
 		],
 		parameters: Type.Object({
 			command: Type.String({ description: "Bash command to execute" }),
