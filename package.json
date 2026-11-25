@@ -1,0 +1,11 @@
+{
+  "name": "pi-task-management",
+  "version": "0.1.0",
+  "description": "Auto-backgrounding bash, background tasks and lightweight goals for pi",
+  "type": "module",
+  "private": true,
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}
