@@ -43,7 +43,10 @@ goal_done { summary }                the model marks the current goal done
 ## Background tasks
 
 A backgrounded task gets a message into the conversation when it finishes, with
-the exit code and the last 30 lines. While it runs, pi gets a check-in every 5m
+the exit code and the last 30 lines. If the model is busy it lands between tool
+calls instead of waiting for the run to end. Tasks finishing within 3s of each
+other share one message, and a task whose final output the model already read
+with `task_output` gets none. While it runs, pi gets a check-in every 5m
 with the last 15 lines and how long it has been quiet, so the model can look and
 decide if it's stuck. Check-ins skip while the model is busy.
 

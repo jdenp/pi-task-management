@@ -11,6 +11,7 @@ const TASK_CHECK_IN = "task-check-in";
 const PROGRESS_MS = 1000;
 const MESSAGE_TAIL_LINES = 30;
 const CHECK_IN_TAIL_LINES = 15;
+const FINISH_BATCH_MS = 3000;
 
 function text(value: string) {
 	return [{ type: "text" as const, text: value }];
@@ -25,6 +26,8 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 	let toolsSinceContinue = false;
 	let idleContinues = 0;
 	const checkInTimers = new Map<number, NodeJS.Timeout>();
+	let finishedBatch: Task[] = [];
+	let finishedTimer: NodeJS.Timeout | undefined;
 
 	const tasks = (): TaskRegistry => {
 		if (!currentRegistry) throw new Error("pi-task-management is not ready: no session has started");
@@ -90,23 +93,34 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 		updateStatus();
 	};
 
+	const flushFinished = () => {
+		finishedTimer = undefined;
+		const batch = finishedBatch.filter((task) => !task.finalOutputSeen);
+		finishedBatch = [];
+		if (!batch.length || !currentRegistry) return;
+		const registry = currentRegistry;
+		pi.sendMessage(
+			{
+				customType: TASK_DONE,
+				content: batch
+					.map((task) =>
+						[`Finished: ${taskLine(task)}`, registry.tail(task, MESSAGE_TAIL_LINES) || "(no output)", `Full log: ${task.logPath}`].join("\n"),
+					)
+					.join("\n\n"),
+				display: true,
+				details: { ids: batch.map((task) => task.id) },
+			},
+			// steer reaches a busy model between tool calls; a followUp would wait until it stops.
+			{ triggerTurn: true, deliverAs: "steer" },
+		);
+	};
+
 	const onTaskFinished = (task: Task) => {
 		stopCheckIns(task);
 		updateStatus();
 		if (!task.background || task.killRequested) return;
-		pi.sendMessage(
-			{
-				customType: TASK_DONE,
-				content: [
-					`Finished: ${taskLine(task)}`,
-					tasks().tail(task, MESSAGE_TAIL_LINES) || "(no output)",
-					`Full log: ${task.logPath}`,
-				].join("\n"),
-				display: true,
-				details: { id: task.id, status: task.status, exitCode: task.exitCode },
-			},
-			{ triggerTurn: true, deliverAs: "followUp" },
-		);
+		finishedBatch.push(task);
+		finishedTimer ??= setTimeout(flushFinished, FINISH_BATCH_MS);
 	};
 
 	pi.on("session_start", (_event, ctx) => {
@@ -122,6 +136,9 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 	const shutdown = () => {
 		for (const timer of checkInTimers.values()) clearInterval(timer);
 		checkInTimers.clear();
+		if (finishedTimer) clearTimeout(finishedTimer);
+		finishedTimer = undefined;
+		finishedBatch = [];
 		currentRegistry?.killAll();
 		currentRegistry = undefined;
 		ctxRef = undefined;
@@ -155,7 +172,11 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 		],
 		parameters: Type.Object({
 			command: Type.String({ description: "Bash command to execute" }),
-			timeout: Type.Optional(Type.Number({ description: "Kill the command after this many seconds" })),
+			timeout: Type.Optional(
+				Type.Number({
+					description: "Kill the command after this many seconds. Not how long to wait: leave it out for builds and other long commands",
+				}),
+			),
 			background: Type.Optional(Type.Boolean({ description: "Start in the background and return at once" })),
 		}),
 		async execute(_toolCallId, params, signal, onUpdate, ctx) {
@@ -243,6 +264,7 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 			}
 			const task = registry.get(params.id);
 			if (!task) throw new Error(`No task ${params.id}`);
+			if (task.status !== "running") task.finalOutputSeen = true;
 			const quiet = task.status === "running" ? `\nLast output ${formatDuration(Date.now() - task.lastOutputAt)} ago` : "";
 			const output = registry.tail(task, params.lines ?? 40) || "(no output yet)";
 			return { content: text(`${taskLine(task)}${quiet}\n\n${output}\n\nFull log: ${task.logPath}`), details: {} };

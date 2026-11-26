@@ -19,6 +19,7 @@ export interface Task {
 	lastOutputAt: number;
 	background: boolean;
 	killRequested: boolean;
+	finalOutputSeen: boolean;
 	timeoutSeconds?: number;
 	finished: Promise<void>;
 }
@@ -128,6 +129,7 @@ export class TaskRegistry {
 			lastOutputAt: Date.now(),
 			background: false,
 			killRequested: false,
+			finalOutputSeen: false,
 			timeoutSeconds,
 			finished: new Promise((resolve) => (resolveFinished = resolve)),
 		};
