@@ -8,6 +8,7 @@ import { formatDuration, TaskRegistry, type Task } from "./src/tasks.ts";
 const STATUS_KEY = "task-management";
 const TASK_DONE = "task-done";
 const TASK_CHECK_IN = "task-check-in";
+const GOAL_TOOL = "goal_done";
 const PROGRESS_MS = 1000;
 const MESSAGE_TAIL_LINES = 30;
 const CHECK_IN_TAIL_LINES = 15;
@@ -43,9 +44,16 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 		ctxRef.ui.setStatus(STATUS_KEY, parts.length ? parts.join(" · ") : undefined);
 	};
 
+	const syncGoalTool = () => {
+		const open = !!goal && goal.status !== "done";
+		const active = pi.getActiveTools().filter((name) => name !== GOAL_TOOL);
+		pi.setActiveTools(open ? [...active, GOAL_TOOL] : active);
+	};
+
 	const setGoal = (next: Goal | undefined) => {
 		goal = next;
 		saveGoal(pi, goal);
+		syncGoalTool();
 		updateStatus();
 	};
 
@@ -128,6 +136,7 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 		currentRegistry = new TaskRegistry(ctx.sessionManager.getSessionId());
 		currentRegistry.onFinish(onTaskFinished);
 		goal = restoreGoal(ctx);
+		syncGoalTool();
 		continuedByGoal = false;
 		idleContinues = 0;
 		updateStatus();
@@ -288,8 +297,9 @@ export default function piTaskManagement(pi: ExtensionAPI) {
 	});
 
 	pi.registerTool({
-		name: "goal_done",
+		name: GOAL_TOOL,
 		label: "goal done",
+		defaultActive: false,
 		description: "Mark the current /goal done. Call it only when every part of the goal is finished and checked.",
 		parameters: Type.Object({ summary: Type.String({ description: "What was done and how it was checked" }) }),
 		async execute(_toolCallId, params) {

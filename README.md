@@ -29,7 +29,7 @@ bash { command, timeout: 120 }       kills the command after 120s
 task_output                          lists background tasks
 task_output { id: 3, lines: 80 }     status and the last 80 lines of task 3
 task_kill { id: 3 }                  stops task 3 and everything it started
-goal_done { summary }                the model marks the current goal done
+goal_done { summary }                the model marks the current goal done (only offered while a goal is open)
 ```
 
 ```
