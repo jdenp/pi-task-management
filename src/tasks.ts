@@ -105,10 +105,13 @@ export class TaskRegistry {
 		const log = createWriteStream(logPath);
 		const shell = getShellConfig();
 		const viaStdin = shell.commandTransport === "stdin";
-		const child = spawn(shell.shell, viaStdin ? shell.args : [...shell.args, command], {
+		const viaEnv = shell.commandTransport === "env";
+		const env = shellEnv();
+		if (viaEnv) env.PI_BASH_COMMAND = command;
+		const child = spawn(shell.shell, viaStdin || viaEnv ? shell.args : [...shell.args, command], {
 			cwd,
 			detached: process.platform !== "win32",
-			env: shellEnv(),
+			env,
 			stdio: [viaStdin ? "pipe" : "ignore", "pipe", "pipe"],
 			windowsHide: true,
 		});
